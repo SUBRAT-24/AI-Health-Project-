@@ -67,6 +67,26 @@ function isAuthenticated() {
 // ========================
 
 /**
+ * Server timestamps are UTC without a time zone. Mark them as UTC so the browser
+ * shows local time. Appointment times are typed in local time and are left alone.
+ */
+const UTC_FIELDS = ['timestamp', 'upload_date', 'created_at', 'updated_at'];
+
+function markUtc(data) {
+    if (Array.isArray(data)) return data.map(markUtc);
+    if (!data || typeof data !== 'object') return data;
+    Object.keys(data).forEach(key => {
+        const value = data[key];
+        if (UTC_FIELDS.includes(key) && typeof value === 'string' && /T[\d:.]+$/.test(value)) {
+            data[key] = value + 'Z';
+        } else if (value && typeof value === 'object') {
+            data[key] = markUtc(value);
+        }
+    });
+    return data;
+}
+
+/**
  * Make API request with proper error handling
  */
 async function apiRequest(endpoint, method = 'GET', body = null) {
@@ -127,7 +147,7 @@ async function apiRequest(endpoint, method = 'GET', body = null) {
             throw new Error(errMsg);
         }
 
-        return await response.json();
+        return markUtc(await response.json());
     } catch (error) {
         console.error('API Error:', error);
         // Provide user-friendly messages for common issues
@@ -166,12 +186,14 @@ async function signup(userData) {
                 email: userData.email
             }));
             showToast('Signup successful! Redirecting...', 'success');
+            window.healthPages?.success('Account created');
             setTimeout(() => {
                 window.location.href = 'dashboard.html';
             }, 1500);
         }
     } catch (error) {
         showToast('Signup failed: ' + error.message, 'error');
+        window.healthPages?.shake();
     }
 }
 
@@ -281,8 +303,10 @@ async function bookAppointment(data) {
         });
 
         showToast('Appointment booked!', 'success');
+        return true;
     } catch (error) {
         showToast('Failed to book appointment', 'error');
+        return false;
     }
 }
 
@@ -299,8 +323,10 @@ async function cancelAppointment(id) {
     try {
         await apiRequest(`/appointments/${id}/cancel`, 'DELETE');
         showToast('Appointment cancelled', 'success');
+        return true;
     } catch (error) {
         showToast('Failed to cancel appointment', 'error');
+        return false;
     }
 }
 
@@ -308,34 +334,39 @@ async function cancelAppointment(id) {
 // MEDICAL REPORTS
 // ========================
 
-async function uploadReport(file, description) {
-    try {
+// XMLHttpRequest is used because it reports upload progress
+function uploadReport(file, description, onProgress) {
+    return new Promise(resolve => {
         const formData = new FormData();
         formData.append('file', file);
         formData.append('description', description || '');
 
-        const token = getToken();
-        const response = await fetch(`${API_BASE_URL}/reports/upload`, {
-            method: 'POST',
-            headers: {
-                'Authorization': `Bearer ${token}`
-            },
-            body: formData
-        });
-
-        if (!response.ok) {
-            let errMsg = 'Upload failed';
+        const fail = reason => {
+            showToast('Upload failed: ' + reason, 'error');
+            resolve(false);
+        };
+        const request = new XMLHttpRequest();
+        request.open('POST', `${API_BASE_URL}/reports/upload`);
+        request.setRequestHeader('Authorization', `Bearer ${getToken()}`);
+        request.upload.onprogress = e => {
+            if (onProgress && e.lengthComputable) onProgress(e.loaded / e.total);
+        };
+        request.onload = () => {
+            if (request.status >= 200 && request.status < 300) {
+                showToast('Report uploaded!', 'success');
+                resolve(true);
+                return;
+            }
+            let reason = `HTTP ${request.status}`;
             try {
-                const err = await response.json();
-                errMsg = err.error || err.message || errMsg;
+                const body = JSON.parse(request.responseText);
+                reason = body.error || body.message || body.msg || reason;
             } catch (_) {}
-            throw new Error(errMsg);
-        }
-
-        showToast('Report uploaded!', 'success');
-    } catch (error) {
-        showToast('Upload failed: ' + error.message, 'error');
-    }
+            fail(reason);
+        };
+        request.onerror = () => fail('cannot reach the server');
+        request.send(formData);
+    });
 }
 
 async function getReports() {

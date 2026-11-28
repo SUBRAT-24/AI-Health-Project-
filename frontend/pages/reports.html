@@ -9,6 +9,8 @@
     <link rel="stylesheet" href="../css/dashboard-new.css">
     <link rel="stylesheet" href="../css/motion.css">
     <script src="../js/motion.js"></script>
+    <link rel="stylesheet" href="../css/pages.css">
+    <script src="../js/pages.js"></script>
 </head>
 <body>
     <div class="app-layout">
@@ -23,7 +25,7 @@
                 <a href="exercise.html" class="sidebar-link"><span class="sidebar-icon">🏃</span>Exercise</a>
                 <a href="reports.html" class="sidebar-link active"><span class="sidebar-icon">📋</span>Reports</a>
                 <div class="sidebar-section-title">General</div>
-                <a href="#" class="sidebar-link"><span class="sidebar-icon">⚙️</span>Settings</a>
+                <a href="settings.html" class="sidebar-link"><span class="sidebar-icon">⚙️</span>Settings</a>
                 <a href="help.html" class="sidebar-link"><span class="sidebar-icon">❓</span>Help</a>
                 <a href="#" class="sidebar-link" onclick="window.healthAssistant.logoutUser()"><span class="sidebar-icon">🚪</span>Logout</a>
             </nav>
@@ -57,6 +59,10 @@
                     </div>
                 </div>
 
+                <button type="button" class="dropzone" id="dropzone" onclick="openUploadModal()">
+                    <strong>Drop a report here</strong>or click to choose a file (PDF, JPG, PNG, TXT or DOCX)
+                </button>
+
                 <div class="card">
                     <div class="card-header">
                         <span class="card-title">Your Reports</span>
@@ -77,12 +83,13 @@
             <form id="uploadForm">
                 <div class="form-group">
                     <label for="reportFile">Select File</label>
-                    <input type="file" id="reportFile" required accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+                    <input type="file" id="reportFile" required accept=".pdf,.jpg,.jpeg,.png,.txt,.docx">
                 </div>
                 <div class="form-group">
                     <label for="reportDescription">Description</label>
                     <textarea id="reportDescription" rows="3" placeholder="e.g. Blood Test Report - Feb 2026"></textarea>
                 </div>
+                <div class="upload-progress" id="uploadProgress" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100" hidden><span></span></div>
                 <button type="submit" class="auth-submit-btn">Upload</button>
             </form>
         </div>
@@ -113,14 +120,51 @@
                 return;
             }
 
-            try {
-                await window.healthAssistant.uploadReport(file, description);
-                closeUploadModal();
-                document.getElementById('uploadForm').reset();
-                loadReports();
-            } catch (error) {
-                console.error('Error uploading report:', error);
+            const button = this.querySelector('button[type="submit"]');
+            const bar = document.getElementById('uploadProgress');
+            const showProgress = part => {
+                bar.firstElementChild.style.width = `${Math.round(part * 100)}%`;
+                bar.setAttribute('aria-valuenow', Math.round(part * 100));
+            };
+            button.disabled = true;
+            bar.hidden = false;
+            showProgress(0);
+            const uploaded = await window.healthAssistant.uploadReport(file, description, showProgress);
+            button.disabled = false;
+            bar.hidden = true;
+            if (!uploaded) return; // keep the form so the user can retry
+
+            closeUploadModal();
+            document.getElementById('uploadForm').reset();
+            loadReports();
+        });
+
+        // ===== Drag and drop =====
+        const dropzone = document.getElementById('dropzone');
+        const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
+        // Stop the browser opening a file that misses the drop area
+        ['dragover', 'drop'].forEach(type => window.addEventListener(type, e => {
+            if (hasFiles(e)) e.preventDefault();
+        }));
+        window.addEventListener('dragover', e => {
+            dropzone.classList.toggle('is-over', hasFiles(e) && dropzone.contains(e.target));
+        });
+        dropzone.addEventListener('dragleave', e => {
+            if (!dropzone.contains(e.relatedTarget)) dropzone.classList.remove('is-over');
+        });
+        dropzone.addEventListener('drop', e => {
+            e.preventDefault();
+            dropzone.classList.remove('is-over');
+            const file = e.dataTransfer.files[0];
+            if (!file) return;
+            if (!/\.(pdf|jpe?g|png|txt|docx)$/i.test(file.name)) {
+                window.healthAssistant.showToast('Use a PDF, JPG, PNG, TXT or DOCX file', 'error');
+                return;
             }
+            const chosen = new DataTransfer();
+            chosen.items.add(file);
+            document.getElementById('reportFile').files = chosen.files;
+            openUploadModal();
         });
 
         async function loadReports() {
@@ -134,16 +178,16 @@
                         const date = report.uploaded_at || report.upload_date;
                         const dateStr = date ? new Date(date).toLocaleDateString('en-US', { dateStyle: 'medium' }) : 'N/A';
                         html += `<tr>
-                            <td>${report.description || 'No description'}</td>
-                            <td>${report.report_type || 'General'}</td>
+                            <td>${window.healthPages.escapeHtml(report.description || 'No description')}</td>
+                            <td>${window.healthPages.escapeHtml(report.report_type || 'General')}</td>
                             <td>${dateStr}</td>
-                            <td><span class="health-item-status normal">${report.status || 'Uploaded'}</span></td>
+                            <td><span class="health-item-status normal">${window.healthPages.escapeHtml(report.status || 'Uploaded')}</span></td>
                         </tr>`;
                     });
                     html += '</tbody></table>';
                     container.innerHTML = html;
                 } else {
-                    container.innerHTML = '<p style="text-align: center; color: var(--text-muted); padding: 2rem;">No reports uploaded yet. Click "Upload Report" to add your first report.</p>';
+                    container.innerHTML = '<p style="text-align: center; color: var(--text-muted); padding: 2rem;">No reports yet. Drop a file above to add your first one.</p>';
                 }
             } catch (error) {
                 console.error('Error loading reports:', error);

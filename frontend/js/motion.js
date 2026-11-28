@@ -56,7 +56,9 @@
         const box = event.currentTarget.getBoundingClientRect();
         root.style.setProperty('--fx-x', `${box.left + box.width / 2}px`);
         root.style.setProperty('--fx-y', `${box.top + box.height / 2}px`);
-        document.startViewTransition(() => applyTheme(next));
+        root.classList.add('fx-theming');
+        document.startViewTransition(() => applyTheme(next))
+            .finished.finally(() => root.classList.remove('fx-theming'));
     }
 
     applyTheme(savedTheme() || (darkPreference.matches ? 'dark' : 'light'));

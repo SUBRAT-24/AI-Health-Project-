@@ -124,9 +124,9 @@
 .fx-theme-btn--nav { margin-left: var(--space-3); }
 
 /* Circular reveal when the theme changes */
-::view-transition-old(root),
-::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-::view-transition-new(root) { animation: fx-reveal 650ms var(--fx-ease); }
+.fx-theming::view-transition-old(root),
+.fx-theming::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.fx-theming::view-transition-new(root) { animation: fx-reveal 650ms var(--fx-ease); }
 @keyframes fx-reveal {
     from { clip-path: circle(0 at var(--fx-x, 100%) var(--fx-y, 0)); }
     to   { clip-path: circle(150vmax at var(--fx-x, 100%) var(--fx-y, 0)); }
@@ -250,7 +250,7 @@
 
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after,
-    ::view-transition-new(root) {
+    .fx-theming::view-transition-new(root) {
         animation-duration: 1ms !important;
         animation-delay: 0ms !important;
         animation-iteration-count: 1 !important;

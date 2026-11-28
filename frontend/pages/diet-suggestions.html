@@ -9,6 +9,8 @@
     <link rel="stylesheet" href="../css/dashboard-new.css">
     <link rel="stylesheet" href="../css/motion.css">
     <script src="../js/motion.js"></script>
+    <link rel="stylesheet" href="../css/pages.css">
+    <script src="../js/pages.js"></script>
 </head>
 <body>
     <div class="app-layout">
@@ -23,7 +25,7 @@
                 <a href="exercise.html" class="sidebar-link"><span class="sidebar-icon">🏃</span>Exercise</a>
                 <a href="reports.html" class="sidebar-link"><span class="sidebar-icon">📋</span>Reports</a>
                 <div class="sidebar-section-title">General</div>
-                <a href="#" class="sidebar-link"><span class="sidebar-icon">⚙️</span>Settings</a>
+                <a href="settings.html" class="sidebar-link"><span class="sidebar-icon">⚙️</span>Settings</a>
                 <a href="help.html" class="sidebar-link"><span class="sidebar-icon">❓</span>Help</a>
                 <a href="#" class="sidebar-link" onclick="window.healthAssistant.logoutUser()"><span class="sidebar-icon">🚪</span>Logout</a>
             </nav>
@@ -50,7 +52,7 @@
                 <div class="page-header">
                     <div class="page-header-info">
                         <h1>Diet Suggestions</h1>
-                        <p>Get personalized AI-powered nutrition recommendations</p>
+                        <p>Get nutrition suggestions based on your details</p>
                     </div>
                 </div>
 
@@ -86,6 +88,7 @@
                 </div>
 
                 <!-- Results -->
+                <p class="page-hint" id="dietHint"><span aria-hidden="true">🥗</span>Fill in your details to see meal cards.</p>
                 <div class="card" id="dietResults" style="display: none;">
                     <div class="card-header"><span class="card-title">Your Diet Recommendations</span></div>
                     <div id="dietContent"></div>
@@ -114,35 +117,35 @@
             const gender = document.getElementById('gender').value;
             const condition = document.getElementById('condition').value;
 
-            try {
-                const result = await window.healthAssistant.getDietRecommendations(age, gender, condition);
-                if (result) {
-                    let html = '';
-                    const rec = result.recommendations || result;
-                    if (typeof rec === 'object' && !Array.isArray(rec)) {
-                        ['breakfast', 'lunch', 'dinner', 'snacks'].forEach(meal => {
-                            const items = rec[meal];
-                            if (items && items.length) {
-                                html += `<h4 style="color:var(--primary-green);margin:1rem 0 0.5rem;">${meal.charAt(0).toUpperCase() + meal.slice(1)}</h4>`;
-                                items.forEach(m => {
-                                    const name = m.name || m;
-                                    const desc = m.description ? ` — ${m.description}` : '';
-                                    html += `<div class="health-item"><div class="health-item-icon steps">🥗</div><div class="health-item-info"><div class="health-item-name">${name}</div><div class="health-item-date">${desc}</div></div></div>`;
-                                });
-                            }
-                        });
-                        if (rec.daily_goals) {
-                            html += `<p style="margin-top:1rem;color:var(--text-secondary);">Daily goals: Calories ${rec.daily_goals.calories || '-'}, Protein ${rec.daily_goals.proteins || '-'}g</p>`;
-                        }
-                    } else if (Array.isArray(rec)) {
-                        rec.forEach(r => html += `<div class="health-item"><div class="health-item-icon steps">✅</div><div class="health-item-info"><div class="health-item-name">${r}</div></div></div>`);
-                    }
-                    document.getElementById('dietContent').innerHTML = html || '<p style="color:var(--text-muted);">No recommendations available.</p>';
-                    document.getElementById('dietResults').style.display = 'block';
-                }
-            } catch (error) {
-                console.error('Error getting diet recommendations:', error);
+            const button = this.querySelector('button[type="submit"]');
+            button.disabled = true;
+            const result = await window.healthAssistant.getDietRecommendations(age, gender, condition);
+            button.disabled = false;
+            if (!result) return;
+
+            const rec = result.recommendations || result;
+            const icons = { breakfast: '🍳', lunch: '🍱', dinner: '🍲', snacks: '🍎' };
+            const cards = [];
+            Object.keys(icons).forEach(meal => {
+                (rec[meal] || []).forEach(item => {
+                    const lines = [item.description,
+                        item.calories && `${item.calories} calories`,
+                        item.proteins && `${item.proteins} g protein`].filter(Boolean);
+                    cards.push({ icon: icons[meal], meta: meal.charAt(0).toUpperCase() + meal.slice(1),
+                        title: item.name || String(item), lines });
+                });
+            });
+            const goals = rec.daily_goals;
+            if (goals) {
+                cards.push({ icon: '🎯', title: 'Daily goals', lines: [
+                    goals.calories && `${goals.calories} calories`,
+                    goals.proteins && `${goals.proteins} g protein`,
+                    goals.carbs && `${goals.carbs} g carbohydrates`,
+                    goals.fats && `${goals.fats} g fats`].filter(Boolean) });
             }
+            document.getElementById('dietHint').style.display = 'none';
+            document.getElementById('dietResults').style.display = 'block';
+            window.healthPages.deck(document.getElementById('dietContent'), cards);
         });
     </script>
 </body>

@@ -34,26 +34,28 @@ async function loadAppointments() {
             return;
         }
 
-        tbody.innerHTML = appointments.map(apt => {
+        const escape = window.healthPages.escapeHtml;
+        tbody.innerHTML = appointments.map((apt, index) => {
             const statusMap = {
                 'scheduled': { cls: 'warning', label: 'Scheduled' },
                 'confirmed': { cls: 'normal', label: 'Confirmed' },
                 'completed': { cls: 'normal', label: 'Completed' },
                 'cancelled': { cls: 'critical', label: 'Cancelled' }
             };
-            const status = statusMap[apt.status] || statusMap['scheduled'];
+            const key = statusMap[apt.status] ? apt.status : 'scheduled';
+            const status = statusMap[key];
             const aptDate = new Date(apt.appointment_date);
 
             return `
-                <tr>
-                    <td>🩺 ${window.healthAssistant.formatDoctorName(apt.doctor_name)}</td>
-                    <td>${apt.doctor_specialization || 'General'}</td>
-                    <td>${aptDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} at ${aptDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</td>
+                <tr class="tl-item" data-id="${Number(apt.id)}" data-status="${key}" style="--i:${Math.min(index, 8)}">
+                    <td class="tl-main"><strong>🩺 ${escape(window.healthAssistant.formatDoctorName(apt.doctor_name))}</strong>
+                        <span class="tl-sub">${escape(apt.doctor_specialization || 'General')}</span></td>
+                    <td class="tl-sub">${aptDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} at ${aptDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</td>
                     <td><span class="health-item-status ${status.cls}">${status.label}</span></td>
                     <td>
-                        ${apt.status !== 'cancelled' && apt.status !== 'completed' ? `
-                            <button class="btn btn-sm btn-danger" onclick="cancelAppointment(${apt.id})">Cancel</button>
-                        ` : '--'}
+                        ${key !== 'cancelled' && key !== 'completed' ? `
+                            <button class="btn btn-sm btn-danger" onclick="cancelAppointment(${Number(apt.id)})">Cancel</button>
+                        ` : ''}
                     </td>
                 </tr>
             `;
@@ -81,25 +83,27 @@ async function handleBookAppointment(e) {
         reason: document.getElementById('reason').value
     };
 
-    try {
-        await window.healthAssistant.bookAppointment(data);
-        closeBookModal();
-        document.getElementById('appointmentForm').reset();
-        await loadAppointments();
-    } catch (error) {
-        console.error('Error booking appointment:', error);
-    }
+    // Keep the form open with its values if booking fails
+    if (!await window.healthAssistant.bookAppointment(data)) return;
+    closeBookModal();
+    document.getElementById('appointmentForm').reset();
+    await loadAppointments();
 }
 
 async function cancelAppointment(id) {
     if (!confirm('Are you sure you want to cancel this appointment?')) return;
 
-    try {
-        await window.healthAssistant.cancelAppointment(id);
-        await loadAppointments();
-    } catch (error) {
-        console.error('Error cancelling appointment:', error);
+    if (!await window.healthAssistant.cancelAppointment(id)) return;
+
+    const row = document.querySelector(`.tl-item[data-id="${id}"]`);
+    if (row && row.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        await row.animate([
+            { transform: 'none', opacity: 1 },
+            { transform: 'translateX(-8px) rotate(-1deg)', opacity: 1, offset: 0.2 },
+            { transform: 'translateX(110%) rotate(4deg)', opacity: 0 }
+        ], { duration: 550, easing: 'ease-in' }).finished.catch(() => {});
     }
+    await loadAppointments();
 }
 
 function openBookModal() {

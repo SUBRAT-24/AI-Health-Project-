@@ -10,6 +10,8 @@
     <link rel="stylesheet" href="../css/dashboard-new.css">
     <link rel="stylesheet" href="../css/motion.css">
     <script src="../js/motion.js"></script>
+    <link rel="stylesheet" href="../css/pages.css">
+    <script src="../js/pages.js"></script>
 </head>
 
 <body>
@@ -25,7 +27,7 @@
                 <a href="exercise.html" class="sidebar-link"><span class="sidebar-icon">🏃</span>Exercise</a>
                 <a href="reports.html" class="sidebar-link"><span class="sidebar-icon">📋</span>Reports</a>
                 <div class="sidebar-section-title">General</div>
-                <a href="#" class="sidebar-link"><span class="sidebar-icon">⚙️</span>Settings</a>
+                <a href="settings.html" class="sidebar-link"><span class="sidebar-icon">⚙️</span>Settings</a>
                 <a href="help.html" class="sidebar-link"><span class="sidebar-icon">❓</span>Help</a>
                 <a href="#" class="sidebar-link" onclick="window.healthAssistant.logoutUser()"><span class="sidebar-icon">🚪</span>Logout</a>
             </nav>
@@ -55,7 +57,7 @@
                         <p>View your health metrics history and trends</p>
                     </div>
                     <div class="page-header-actions">
-                        <select id="timePeriod" onchange="loadHealthData()" class="btn btn-outline" style="cursor:pointer;">
+                        <select id="timePeriod" onchange="refreshHealth()" class="btn btn-outline" style="cursor:pointer;">
                             <option value="7">Last 7 days</option>
                             <option value="30" selected>Last 30 days</option>
                             <option value="90">Last 90 days</option>
@@ -69,6 +71,7 @@
                     <div class="card-header">
                         <span class="card-title">Health Metrics Chart</span>
                     </div>
+                    <p class="chart-empty" id="chartEmpty" hidden>No readings in this period.</p>
                     <div style="height: 350px;">
                         <canvas id="healthChart"></canvas>
                     </div>

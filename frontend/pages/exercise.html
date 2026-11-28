@@ -9,6 +9,8 @@
     <link rel="stylesheet" href="../css/dashboard-new.css">
     <link rel="stylesheet" href="../css/motion.css">
     <script src="../js/motion.js"></script>
+    <link rel="stylesheet" href="../css/pages.css">
+    <script src="../js/pages.js"></script>
 </head>
 <body>
     <div class="app-layout">
@@ -23,7 +25,7 @@
                 <a href="exercise.html" class="sidebar-link active"><span class="sidebar-icon">🏃</span>Exercise</a>
                 <a href="reports.html" class="sidebar-link"><span class="sidebar-icon">📋</span>Reports</a>
                 <div class="sidebar-section-title">General</div>
-                <a href="#" class="sidebar-link"><span class="sidebar-icon">⚙️</span>Settings</a>
+                <a href="settings.html" class="sidebar-link"><span class="sidebar-icon">⚙️</span>Settings</a>
                 <a href="help.html" class="sidebar-link"><span class="sidebar-icon">❓</span>Help</a>
                 <a href="#" class="sidebar-link" onclick="window.healthAssistant.logoutUser()"><span class="sidebar-icon">🚪</span>Logout</a>
             </nav>
@@ -71,6 +73,7 @@
                 </div>
 
                 <!-- Results -->
+                <p class="page-hint" id="exerciseHint"><span aria-hidden="true">🏃</span>Choose your level to see workout cards.</p>
                 <div class="card" id="exerciseResults" style="display: none;">
                     <div class="card-header"><span class="card-title">Your Exercise Plan</span></div>
                     <div id="exerciseContent"></div>
@@ -97,49 +100,25 @@
             e.preventDefault();
             const level = document.getElementById('fitnessLevel').value;
 
-            try {
-                const result = await window.healthAssistant.getExerciseRecommendations(level);
-                if (result) {
-                    let html = '';
-                    if (result.daily_recommendation && result.daily_recommendation.length) {
-                        html += '<h4 style="color:var(--primary-green);margin-bottom:0.75rem;">Daily Plan</h4>';
-                        result.daily_recommendation.forEach(ex => {
-                            const name = ex.exercise || ex;
-                            const duration = ex.duration ? `${ex.duration} min` : '';
-                            html += `<div class="health-item">
-                                <div class="health-item-icon steps">💪</div>
-                                <div class="health-item-info">
-                                    <div class="health-item-name">${name}</div>
-                                    <div class="health-item-date">${ex.description || ''}</div>
-                                </div>
-                                <span class="health-item-status normal">${duration}</span>
-                            </div>`;
-                        });
-                    }
-                    if (result.weekly_plan && result.weekly_plan.length) {
-                        html += '<h4 style="color:var(--primary-green);margin:1.25rem 0 0.75rem;">Weekly Plan</h4>';
-                        result.weekly_plan.forEach(day => {
-                            html += `<div class="health-item">
-                                <div class="health-item-icon bp">📅</div>
-                                <div class="health-item-info"><div class="health-item-name">${day}</div></div>
-                            </div>`;
-                        });
-                    }
-                    if (result.tips && result.tips.length) {
-                        html += '<h4 style="color:var(--primary-green);margin:1.25rem 0 0.75rem;">Tips</h4>';
-                        result.tips.forEach(t => {
-                            html += `<div class="health-item">
-                                <div class="health-item-icon heart">✓</div>
-                                <div class="health-item-info"><div class="health-item-name">${t}</div></div>
-                            </div>`;
-                        });
-                    }
-                    document.getElementById('exerciseContent').innerHTML = html || '<p style="color:var(--text-muted);">No recommendations available.</p>';
-                    document.getElementById('exerciseResults').style.display = 'block';
-                }
-            } catch (error) {
-                console.error('Error getting exercise recommendations:', error);
-            }
+            const button = this.querySelector('button[type="submit"]');
+            button.disabled = true;
+            const result = await window.healthAssistant.getExerciseRecommendations(level);
+            button.disabled = false;
+            if (!result) return;
+
+            const cards = (result.daily_recommendation || []).map(ex => ({
+                icon: '💪',
+                title: ex.exercise || String(ex),
+                meta: ex.duration ? `${ex.duration} min` : '',
+                lines: [ex.description, ex.intensity && `Intensity: ${ex.intensity}`].filter(Boolean)
+            }));
+            [['📅', 'Weekly plan', result.weekly_plan], ['💡', 'Tips', result.tips],
+             ['⚠️', 'Cautions', result.cautions]].forEach(([icon, title, lines]) => {
+                if (lines && lines.length) cards.push({ icon, title, lines });
+            });
+            document.getElementById('exerciseHint').style.display = 'none';
+            document.getElementById('exerciseResults').style.display = 'block';
+            window.healthPages.deck(document.getElementById('exerciseContent'), cards);
         });
     </script>
 </body>
