@@ -235,3 +235,6 @@
 @media (max-width: 420px) {
     .landing-nav-brand-name { display: none; }
 }
+
+/* Keep the menu, Login and Sign Up on the right, beside the theme button */
+.landing-nav-links { margin-left: auto; }
